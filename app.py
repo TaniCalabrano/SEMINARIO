@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -204,13 +205,100 @@ div[data-testid="stExpander"] {
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def render_step(number, title, content_html):
-    st.markdown(f"""
-    <div class="step-card">
-        <div class="step-number">Paso {number}</div>
-        <div class="step-title">{title}</div>
-        <div class="step-content">{content_html}</div>
-    </div>""", unsafe_allow_html=True)
+STEP_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=IBM+Plex+Mono:wght@600&family=Source+Serif+4:opsz,wght@8..60,400&display=swap');
+body { margin:0; padding:4px 2px; background:transparent; }
+.step-card {
+    background: #ffffff;
+    border-left: 4px solid #c8772a;
+    border-radius: 0 8px 8px 0;
+    padding: 14px 18px;
+    margin: 8px 0;
+    box-shadow: 2px 2px 8px rgba(0,0,0,0.06);
+    font-family: 'Source Serif 4', serif;
+}
+.step-number {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #c8772a;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 3px;
+}
+.step-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #3d4f5c;
+    margin: 0 0 8px 0;
+}
+.step-content {
+    font-family: 'Source Serif 4', serif;
+    color: #1a1612;
+    font-size: 0.97rem;
+    line-height: 1.8;
+}
+.answer-box {
+    background: linear-gradient(135deg, #4a6741 0%, #2d4a2a 100%);
+    color: white;
+    padding: 18px 22px;
+    border-radius: 8px;
+    margin: 14px 0 4px 0;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    line-height: 1.7;
+}
+mjx-container { color: #1a1612 !important; }
+.answer-box mjx-container { color: white !important; }
+</style>
+"""
+
+def render_steps_with_mathjax(steps: list, answer: str):
+    """Render all steps + answer in a single iframe with MathJax loaded once."""
+    cards_html = ""
+    for i, step in enumerate(steps, 1):
+        cards_html += f"""
+        <div class="step-card">
+            <div class="step-number">Paso {i}</div>
+            <div class="step-title">{step['title']}</div>
+            <div class="step-content">{step['content']}</div>
+        </div>"""
+
+    answer_html = f"""
+    <div class="answer-box">
+        ✓ &nbsp;<strong>Respuesta final:</strong><br>{answer}
+    </div>"""
+
+    full_html = f"""<!DOCTYPE html>
+<html>
+<head>
+{STEP_CSS}
+<script>
+MathJax = {{
+  tex: {{
+    inlineMath: [['$', '$'], ['\\\\(', '\\\\)']],
+    displayMath: [['$$', '$$'], ['\\\\[', '\\\\]']],
+    packages: {{'[+]': ['ams']}}
+  }},
+  options: {{ skipHtmlTags: ['script','noscript','style','textarea','pre'] }},
+  startup: {{ typeset: true }}
+}};
+</script>
+<script id="MathJax-script" async
+  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js">
+</script>
+</head>
+<body>
+{cards_html}
+{answer_html}
+</body>
+</html>"""
+
+    # Height: ~160px per step + 120px for answer
+    height = len(steps) * 160 + 140
+    components.html(full_html, height=height, scrolling=True)
 
 
 def render_tags(tags):
@@ -471,23 +559,10 @@ def render_problem(problem: dict, show_plots=True):
     # ── Tab 1: Steps ──────────────────────────────────────────────────────────
     with tab1:
         st.markdown("### Desarrollo de la solución")
-        for i, step in enumerate(problem.get("steps", []), 1):
-            render_step(i, step["title"], step["content"])
-
-        st.markdown(f"""<div class="answer-box">
-            ✓ &nbsp;<strong>Respuesta final:</strong><br>
-            {problem.get('answer', '')}
-        </div>""", unsafe_allow_html=True)
-
-        # MathJax rendering
-        st.markdown("""
-        <script>
-        if (typeof MathJax === 'undefined') {
-            var script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js';
-            document.head.appendChild(script);
-        } else { MathJax.typesetPromise(); }
-        </script>""", unsafe_allow_html=True)
+        render_steps_with_mathjax(
+            problem.get("steps", []),
+            problem.get("answer", ""),
+        )
 
     # ── Tab 2: Plot ───────────────────────────────────────────────────────────
     if tab2 and problem.get("plot_config"):
